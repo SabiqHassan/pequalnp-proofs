@@ -938,19 +938,23 @@ lemma spec_or (m : ℕ) (hm : 1 ≤ m) (x y : Fin m → Bool) :
 
 lemma pred_and_eq (g : Gate) :
     (decide (g.op = (if true = true then GateOp.and else GateOp.or)) && decide (g.inputs.length = 2)) =
-      (match g.op with | .and => g.inputs.length == 2 | _ => false) := by
+      (GateOp.casesOn (motive := fun _ => Bool) g.op (g.inputs.length == 2) false false
+        (fun _ => false) false) := by
   rcases g with ⟨op, ins⟩
   cases op <;> simp [beq_eq_decide]
 
 lemma pred_or_eq (g : Gate) :
     (decide (g.op = (if false = true then GateOp.and else GateOp.or)) && decide (g.inputs.length = 2)) =
-      (match g.op with | .or => g.inputs.length == 2 | _ => false) := by
+      (GateOp.casesOn (motive := fun _ => Bool) g.op false (g.inputs.length == 2) false
+        (fun _ => false) false) := by
   rcases g with ⟨op, ins⟩
   cases op <;> simp [beq_eq_decide]
 
 lemma count_split (C : Circuit) :
-    (C.gates.filter (fun g => match g.op with | .and => g.inputs.length == 2 | _ => false)).length +
-    (C.gates.filter (fun g => match g.op with | .or => g.inputs.length == 2 | _ => false)).length +
+    (C.gates.filter (fun g => GateOp.casesOn (motive := fun _ => Bool) g.op (g.inputs.length == 2)
+      false false (fun _ => false) false)).length +
+    (C.gates.filter (fun g => GateOp.casesOn (motive := fun _ => Bool) g.op false
+      (g.inputs.length == 2) false (fun _ => false) false)).length +
     PEqualNP.NotBracket.notCount C ≤ C.size := by
   unfold PEqualNP.NotBracket.notCount
   rw [length_filter_eq_sum, length_filter_eq_sum, length_filter_eq_sum]
@@ -974,13 +978,11 @@ theorem PEqualNP.Outside.L_lib_1552 : (∀ m : Nat, 2 ≤ m →
       z.getD p.val false = decide (∀ i, x i = true ∧ y i = true) ∧
       z.getD q.val false = decide (∃ i, x i = true ∧ y i = true)
   let nAnd := fun (C : PEqualNP.CircuitLowerBounds.Circuit) =>
-    (C.gates.filter (fun g => match g.op with
-      | .and => g.inputs.length == 2
-      | _ => false)).length
+    (C.gates.filter (fun g => PEqualNP.CircuitLowerBounds.GateOp.casesOn (motive := fun _ => Bool)
+      g.op (g.inputs.length == 2) false false (fun _ => false) false)).length
   let nOr := fun (C : PEqualNP.CircuitLowerBounds.Circuit) =>
-    (C.gates.filter (fun g => match g.op with
-      | .or => g.inputs.length == 2
-      | _ => false)).length
+    (C.gates.filter (fun g => PEqualNP.CircuitLowerBounds.GateOp.casesOn (motive := fun _ => Bool)
+      g.op false (g.inputs.length == 2) false (fun _ => false) false)).length
   (∃ C, realizes C ∧ PEqualNP.NotBracket.notCount C = 0 ∧ C.size = 3*m-2) ∧
   ∀ C, realizes C → PEqualNP.NotBracket.notCount C ≤ 1 →
     2*m-1 ≤ nAnd C ∧ m-1 ≤ nOr C ∧
@@ -1022,4 +1024,9 @@ theorem PEqualNP.Outside.L_lib_1552 : (∀ m : Nat, 2 ≤ m →
     rw [List.filter_congr (fun g _ => PEqualNP.Outside.L_lib_1552.pred_and_eq g)] at h1
     rw [List.filter_congr (fun g _ => PEqualNP.Outside.L_lib_1552.pred_or_eq g)] at h2
     have hs := PEqualNP.Outside.L_lib_1552.count_split C
+    show 2*m-1 ≤ (C.gates.filter (fun g => PEqualNP.CircuitLowerBounds.GateOp.casesOn
+        (motive := fun _ => Bool) g.op (g.inputs.length == 2) false false (fun _ => false) false)).length ∧
+      m-1 ≤ (C.gates.filter (fun g => PEqualNP.CircuitLowerBounds.GateOp.casesOn
+        (motive := fun _ => Bool) g.op false (g.inputs.length == 2) false (fun _ => false) false)).length ∧
+      3*m-2 + PEqualNP.NotBracket.notCount C ≤ C.size
     refine ⟨by omega, by omega, by omega⟩
